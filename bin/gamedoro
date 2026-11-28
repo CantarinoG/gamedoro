@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# The `gamedoro` command. install.sh links this into ~/.local/bin.
+repo="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
+PYTHONPATH="$repo${PYTHONPATH:+:$PYTHONPATH}" exec python3 -m gamedoro "$@"

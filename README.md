@@ -12,8 +12,16 @@ notifications if present.
 
 ## Usage
 
-    python3 -m gamedoro                      # uses ~/.config/gamedoro/config.toml
-    python3 -m gamedoro --play 30 --block 5  # flags override the file
+    gamedoro --play 30 --block 5   # save settings to the config file
+    gamedoro --launch-bonus 5      # (also --overlay/--no-overlay, --freeze/--no-freeze, --sound FILE)
+    gamedoro --start               # start the background service (restarts it if running)
+    gamedoro --stop                # stop it (it comes back at the next login)
+    gamedoro --run                 # run the daemon in the foreground (what the service does)
+
+`./install.sh` links the `gamedoro` command into `~/.local/bin`. The setting
+flags edit `~/.config/gamedoro/config.toml` in place, keeping your comments, and
+refuse invalid values. The running daemon picks the change up from the next
+cycle; add `--start` to apply it right away (a restart keeps your progress).
 
 ### Settings
 
@@ -31,8 +39,7 @@ notifications if present.
     sound = "default"         # played when the block ends ("" = off, or a file path)
     programs = ["pcsx2-qt"]   # non-Steam programs to treat as games, by executable name
 
-Precedence: built-in defaults < config file < command-line flags
-(`--play`, `--block`, `--launch-bonus`, `--no-overlay`, `--config FILE`).
+Precedence: built-in defaults < config file. `--config FILE` uses another file.
 `first_bonus` / `--first-bonus` are the old names and still work.
 
 While the daemon runs, edits to the file are picked up within a few seconds

@@ -1,0 +1,87 @@
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+from gamedoro import config, ctl
+
+
+class SetValuesTest(unittest.TestCase):
+    def setUp(self):
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        self.path = Path(d.name) / "gamedoro" / "config.toml"
+
+    def write(self, text):
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.path.write_text(text)
+
+    def test_replaces_a_value_and_keeps_comments_and_other_lines(self):
+        self.write("# my notes\nplay = 10  # minutes\n\n# block\nblock = 5\n")
+        new = ctl.set_values(self.path, {"play": 30.0})
+        self.assertEqual(new.play, 30)
+        self.assertEqual(self.path.read_text(),
+                         "# my notes\nplay = 30  # minutes\n\n# block\nblock = 5\n")
+
+    def test_appends_a_missing_value(self):
+        self.write("play = 10")
+        ctl.set_values(self.path, {"block": 7.5, "freeze": False})
+        self.assertEqual(self.path.read_text(), "play = 10\nblock = 7.5\nfreeze = false\n")
+
+    def test_creates_the_file_if_missing(self):
+        ctl.set_values(self.path, {"play": 20.0})
+        self.assertEqual(self.path.read_text(), "play = 20\n")
+
+    def test_old_name_is_rewritten_to_the_new_one(self):
+        self.write("first_bonus = 3\n")
+        ctl.set_values(self.path, {"launch_bonus": 5.0})
+        self.assertEqual(self.path.read_text(), "launch_bonus = 5\n")
+        self.assertEqual(config.resolve(self.path).launch_bonus, 5)
+
+    def test_does_not_touch_a_longer_key_with_the_same_prefix(self):
+        self.write("pause_key = \"Escape\"\npause_wait_seconds = 4\n")
+        ctl.set_values(self.path, {"sound": "x.wav"})
+        self.assertEqual(self.path.read_text(),
+                         "pause_key = \"Escape\"\npause_wait_seconds = 4\nsound = \"x.wav\"\n")
+
+    def test_invalid_value_writes_nothing(self):
+        self.write("play = 10\n")
+        with self.assertRaises(config.ConfigError):
+            ctl.set_values(self.path, {"play": 0.0})
+        self.assertEqual(self.path.read_text(), "play = 10\n")
+
+    def test_broken_file_is_not_overwritten(self):
+        self.write("play = = 10\n")
+        with self.assertRaises(config.ConfigError):
+            ctl.set_values(self.path, {"play": 20.0})
+        self.assertEqual(self.path.read_text(), "play = = 10\n")
+
+
+class ServiceTest(unittest.TestCase):
+    def run_with(self, code, stderr=""):
+        calls = []
+
+        def run(cmd, **kw):
+            calls.append(cmd)
+            return subprocess.CompletedProcess(cmd, code, "", stderr)
+        return calls, ctl.service("restart", run=run)
+
+    def test_runs_systemctl_for_the_user_service(self):
+        calls, result = self.run_with(0)
+        self.assertEqual(calls, [["systemctl", "--user", "restart", "gamedoro.service"]])
+        self.assertEqual(result, (True, ""))
+
+    def test_failure_is_reported_with_a_hint_when_not_installed(self):
+        _, (ok, message) = self.run_with(5, "Unit gamedoro.service not found.")
+        self.assertFalse(ok)
+        self.assertIn("install.sh", message)
+
+    def test_missing_systemctl_is_a_failure_not_a_crash(self):
+        def run(*a, **kw):
+            raise FileNotFoundError("systemctl")
+        ok, message = ctl.service("stop", run=run)
+        self.assertFalse(ok)
+
+
+if __name__ == "__main__":
+    unittest.main()

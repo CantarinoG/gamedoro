@@ -4,7 +4,7 @@ Description=gamedoro - gamified pomodoro for Steam games
 [Service]
 # The two paths below are filled in by install.sh.
 WorkingDirectory=@REPO@
-ExecStart=@PYTHON@ -m gamedoro
+ExecStart=@PYTHON@ -m gamedoro --run
 Environment=PYTHONUNBUFFERED=1
 # Restart if it crashes, but not after a config error (exit status 2): that
 # needs fixing, and would otherwise restart in a loop. See: journalctl --user -u gamedoro

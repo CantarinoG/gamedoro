@@ -5,7 +5,7 @@ import sys
 import time
 from pathlib import Path
 
-from . import config, state, sway
+from . import config, ctl, state, sway
 from .cycle import Cycle
 from .daemon import Daemon
 from .overlay import Overlay
@@ -46,44 +46,17 @@ def test_pause(settings, delay: float) -> None:
         print("Done. Did the game show its pause menu? (Press Esc again to close it.)")
 
 
-def main() -> None:
-    ap = argparse.ArgumentParser(prog="gamedoro", description=__doc__)
-    ap.add_argument("--config", type=Path, default=config.default_path(), metavar="FILE",
-                    help="settings file (default: %(default)s)")
-    ap.add_argument("--play", type=float, metavar="MIN",
-                    help="minutes of play allowed per cycle (default: 50)")
-    ap.add_argument("--block", type=float, metavar="MIN",
-                    help="minutes games stay frozen (default: 10)")
-    ap.add_argument("--launch-bonus", "--first-bonus", dest="launch_bonus", type=float,
-                    metavar="MIN",
-                    help="extra play minutes each time a game launches, to cover "
-                         "loading (default: 10; 0 disables; capped at play + bonus)")
-    ap.add_argument("--test-pause", nargs="?", const=8.0, type=float, metavar="SECONDS",
-                    help="try the pause-key step on your running game and exit, "
-                         "freezing nothing: wait SECONDS (default 8) for you to "
-                         "focus the game, then press the key")
-    ap.add_argument("--no-overlay", dest="overlay", action="store_const", const=False,
-                    help="no countdown screen; blocks end by themselves")
-    args = ap.parse_args()
+SETTING_FLAGS = ("play", "block", "launch_bonus", "overlay", "freeze", "sound")
 
-    # Only flags actually given override the config file.
-    overrides = {"play": args.play, "block": args.block,
-                 "launch_bonus": args.launch_bonus, "overlay": args.overlay}
-    try:
-        settings = config.resolve(args.config, overrides)
-    except config.ConfigError as e:
-        ap.error(str(e))
 
-    if args.test_pause is not None:
-        return test_pause(settings, args.test_pause)
-
+def run_daemon(config_path: Path) -> None:
+    settings = config.resolve(config_path)
     overlay = build_overlay(settings.overlay)
-
     path = state.default_path()
     cycle = state.load(settings.play * 60, settings.block * 60, path,
                        launch_bonus_seconds=settings.launch_bonus * 60)
     Daemon(cycle, state_path=path, overlay=overlay, locate=sway.query_game_view,
-           watcher=config.Watcher(args.config, overrides),
+           watcher=config.Watcher(config_path),
            launch_bonus_seconds=settings.launch_bonus * 60,
            pulse_every=settings.pulse_every_seconds,
            pulse_for=settings.pulse_for_seconds,
@@ -93,5 +66,76 @@ def main() -> None:
            programs=settings.programs).run()
 
 
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(
+        prog="gamedoro", description=__doc__,
+        epilog="Settings are saved to the config file and picked up by the running "
+               "daemon from the next cycle; --start applies them right away.")
+    ap.add_argument("--config", type=Path, default=config.default_path(), metavar="FILE",
+                    help="settings file (default: %(default)s)")
+    ap.add_argument("--play", type=float, metavar="MIN",
+                    help="save: minutes of play allowed per cycle")
+    ap.add_argument("--block", type=float, metavar="MIN",
+                    help="save: minutes games stay blocked")
+    ap.add_argument("--launch-bonus", "--first-bonus", dest="launch_bonus", type=float,
+                    metavar="MIN",
+                    help="save: extra play minutes each time a game launches "
+                         "(0 disables)")
+    ap.add_argument("--overlay", action=argparse.BooleanOptionalAction,
+                    help="save: show the countdown overlay and wait for Enter")
+    ap.add_argument("--freeze", action=argparse.BooleanOptionalAction,
+                    help="save: stop the game during a block (--no-freeze = overlay only)")
+    ap.add_argument("--sound", metavar="FILE",
+                    help='save: sound when a block ends ("default", a file, or "" for none)')
+    control = ap.add_mutually_exclusive_group()
+    control.add_argument("--start", action="store_true",
+                         help="start the background service (restarts it if running)")
+    control.add_argument("--stop", action="store_true",
+                         help="stop the background service")
+    ap.add_argument("--run", action="store_true",
+                    help="run the daemon in the foreground (what the service does)")
+    ap.add_argument("--test-pause", nargs="?", const=8.0, type=float, metavar="SECONDS",
+                    help="try the pause-key step on your running game and exit, "
+                         "freezing nothing: wait SECONDS (default 8) for you to "
+                         "focus the game, then press the key")
+    args = ap.parse_args(argv)
+
+    updates = {name: getattr(args, name) for name in SETTING_FLAGS
+               if getattr(args, name) is not None}
+    acting = bool(updates or args.start or args.stop)
+    if (args.run or args.test_pause is not None) and (acting or (args.run and args.test_pause is not None)):
+        ap.error("--run and --test-pause can't be combined with other options")
+    if not (acting or args.run or args.test_pause is not None):
+        ap.print_help()
+        return 0
+
+    try:
+        if args.run:
+            run_daemon(args.config)
+            return 0
+        if args.test_pause is not None:
+            test_pause(config.resolve(args.config), args.test_pause)
+            return 0
+        if updates:
+            before = config.resolve(args.config)
+            after = ctl.set_values(args.config, updates)
+            for name in updates:
+                print(f"{name}: {getattr(before, name)!r} -> {getattr(after, name)!r}")
+            print(f"Saved to {args.config}.")
+            if not (args.start or args.stop):
+                print("The running daemon applies it from the next cycle "
+                      "(`gamedoro --start` applies it now).")
+    except config.ConfigError as e:
+        ap.error(str(e))
+
+    if args.start or args.stop:
+        ok, message = ctl.service("restart" if args.start else "stop")
+        if not ok:
+            print(f"gamedoro: {message}", file=sys.stderr)
+            return 1
+        print("gamedoro started." if args.start else "gamedoro stopped.")
+    return 0
+
+
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
