@@ -68,3 +68,25 @@ def service(action: str, run=subprocess.run) -> tuple[bool, str]:
     hint = " Is the service installed? Run ./install.sh from the repo." \
         if "not found" in detail or "not be found" in detail else ""
     return False, f"systemctl {action} failed: {detail}{hint}"
+
+
+def is_running(run=subprocess.run) -> bool:
+    try:
+        return run(["systemctl", "--user", "is-active", "--quiet", SERVICE],
+                   timeout=10).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def describe(settings: config.Settings, running: bool) -> str:
+    """The current settings, one per line, under the service's status."""
+    on = lambda flag: "on" if flag else "off"
+    rows = [("play", f"{settings.play:g} min"),
+            ("block", f"{settings.block:g} min"),
+            ("launch bonus", f"{settings.launch_bonus:g} min"),
+            ("overlay", on(settings.overlay)),
+            ("freeze", on(settings.freeze)),
+            ("sound", settings.sound or "off"),
+            ("programs", ", ".join(settings.programs) or "-")]
+    head = "gamedoro is running" if running else "gamedoro is stopped"
+    return "\n".join([head] + [f"  {name:<13}{value}" for name, value in rows])

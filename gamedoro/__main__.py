@@ -106,6 +106,10 @@ def main(argv=None) -> int:
     if (args.run or args.test_pause is not None) and (acting or (args.run and args.test_pause is not None)):
         ap.error("--run and --test-pause can't be combined with other options")
     if not (acting or args.run or args.test_pause is not None):
+        try:
+            print(ctl.describe(config.resolve(args.config), ctl.is_running()), end="\n\n")
+        except config.ConfigError as e:
+            print(f"gamedoro: {e}\n", file=sys.stderr)
         ap.print_help()
         return 0
 
@@ -117,10 +121,7 @@ def main(argv=None) -> int:
             test_pause(config.resolve(args.config), args.test_pause)
             return 0
         if updates:
-            before = config.resolve(args.config)
             after = ctl.set_values(args.config, updates)
-            for name in updates:
-                print(f"{name}: {getattr(before, name)!r} -> {getattr(after, name)!r}")
             print(f"Saved to {args.config}.")
             if not (args.start or args.stop):
                 print("The running daemon applies it from the next cycle "
@@ -133,7 +134,7 @@ def main(argv=None) -> int:
         if not ok:
             print(f"gamedoro: {message}", file=sys.stderr)
             return 1
-        print("gamedoro started." if args.start else "gamedoro stopped.")
+    print(ctl.describe(config.resolve(args.config), ctl.is_running()))
     return 0
 
 

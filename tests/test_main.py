@@ -43,8 +43,8 @@ class CliTest(unittest.TestCase):
 
     def cli(self, *args):
         out = io.StringIO()
-        with redirect_stdout(out), mock.patch.object(ctl, "service",
-                                                     return_value=(True, "")) as svc:
+        with redirect_stdout(out), mock.patch.object(ctl, "is_running", return_value=True), \
+                mock.patch.object(ctl, "service", return_value=(True, "")) as svc:
             code = main(["--config", str(self.cfg), *args])
         return code, out.getvalue(), svc
 
@@ -78,6 +78,7 @@ class CliTest(unittest.TestCase):
     def test_failing_service_gives_a_nonzero_exit(self):
         out = io.StringIO()
         with redirect_stdout(out), redirect_stderr(io.StringIO()), \
+                mock.patch.object(ctl, "is_running", return_value=False), \
                 mock.patch.object(ctl, "service", return_value=(False, "boom")):
             self.assertEqual(main(["--config", str(self.cfg), "--stop"]), 1)
 
@@ -86,6 +87,17 @@ class CliTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("--start", out)
         svc.assert_not_called()
+
+    def test_shows_the_current_values_with_no_arguments(self):
+        _, out, _ = self.cli()
+        self.assertIn("gamedoro is running", out)
+        self.assertIn("play", out)
+        self.assertIn("10 min", out)
+        self.assertIn("5 min", out)
+
+    def test_shows_the_new_values_after_a_change(self):
+        _, out, _ = self.cli("--play", "30")
+        self.assertIn("30 min", out)
 
     def test_boolean_flags(self):
         self.cli("--no-freeze", "--overlay")

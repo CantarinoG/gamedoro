@@ -83,5 +83,28 @@ class ServiceTest(unittest.TestCase):
         self.assertFalse(ok)
 
 
+class DescribeTest(unittest.TestCase):
+    def test_lists_every_setting_under_the_service_status(self):
+        text = ctl.describe(config.Settings(play=10, block=5, launch_bonus=0,
+                                            freeze=False, programs=("pcsx2-qt",)), True)
+        lines = text.splitlines()
+        self.assertEqual(lines[0], "gamedoro is running")
+        self.assertIn("play", lines[1])
+        self.assertTrue(lines[1].endswith("10 min"))
+        self.assertIn("freeze       off", text)
+        self.assertIn("programs     pcsx2-qt", text)
+
+    def test_says_when_stopped_and_when_sound_is_off(self):
+        text = ctl.describe(config.Settings(sound=""), False)
+        self.assertEqual(text.splitlines()[0], "gamedoro is stopped")
+        self.assertIn("sound        off", text)
+
+    def test_is_running_follows_systemctl(self):
+        ok = lambda cmd, **kw: subprocess.CompletedProcess(cmd, 0)
+        no = lambda cmd, **kw: subprocess.CompletedProcess(cmd, 3)
+        self.assertTrue(ctl.is_running(run=ok))
+        self.assertFalse(ctl.is_running(run=no))
+
+
 if __name__ == "__main__":
     unittest.main()
