@@ -18,6 +18,9 @@ notifications if present.
     gamedoro --stop                # stop it (it comes back at the next login)
     gamedoro --run                 # run the daemon in the foreground (what the service does)
 
+Run `gamedoro` alone to see whether it's running, how long until the next break
+(or until you can play again), and the current settings.
+
 `./install.sh` links the `gamedoro` command into `~/.local/bin`. The setting
 flags edit `~/.config/gamedoro/config.toml` in place, keeping your comments, and
 refuse invalid values. The running daemon picks the change up from the next

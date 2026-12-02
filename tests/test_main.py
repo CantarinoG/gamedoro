@@ -44,6 +44,7 @@ class CliTest(unittest.TestCase):
     def cli(self, *args):
         out = io.StringIO()
         with redirect_stdout(out), mock.patch.object(ctl, "is_running", return_value=True), \
+                mock.patch.object(ctl, "progress", return_value="playing: 01:00 until the next break"), \
                 mock.patch.object(ctl, "service", return_value=(True, "")) as svc:
             code = main(["--config", str(self.cfg), *args])
         return code, out.getvalue(), svc
@@ -79,6 +80,7 @@ class CliTest(unittest.TestCase):
         out = io.StringIO()
         with redirect_stdout(out), redirect_stderr(io.StringIO()), \
                 mock.patch.object(ctl, "is_running", return_value=False), \
+                mock.patch.object(ctl, "progress", return_value=""), \
                 mock.patch.object(ctl, "service", return_value=(False, "boom")):
             self.assertEqual(main(["--config", str(self.cfg), "--stop"]), 1)
 
@@ -91,6 +93,7 @@ class CliTest(unittest.TestCase):
     def test_shows_the_current_values_with_no_arguments(self):
         _, out, _ = self.cli()
         self.assertIn("gamedoro is running", out)
+        self.assertIn("until the next break", out)
         self.assertIn("play", out)
         self.assertIn("10 min", out)
         self.assertIn("5 min", out)

@@ -5,7 +5,7 @@ import sys
 import time
 from pathlib import Path
 
-from . import config, ctl, state, sway
+from . import config, ctl, games, state, sway
 from .cycle import Cycle
 from .daemon import Daemon
 from .overlay import Overlay
@@ -66,6 +66,15 @@ def run_daemon(config_path: Path) -> None:
            programs=settings.programs).run()
 
 
+def status_report(config_path: Path, restarted: bool = False) -> str:
+    settings = config.resolve(config_path)
+    running = ctl.is_running()
+    line = ctl.progress(settings, state.default_path(), running,
+                        bool(games.find_game_pids(programs=settings.programs)),
+                        restarted=restarted)
+    return ctl.describe(settings, running, line)
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(
         prog="gamedoro", description=__doc__,
@@ -107,7 +116,7 @@ def main(argv=None) -> int:
         ap.error("--run and --test-pause can't be combined with other options")
     if not (acting or args.run or args.test_pause is not None):
         try:
-            print(ctl.describe(config.resolve(args.config), ctl.is_running()), end="\n\n")
+            print(status_report(args.config), end="\n\n")
         except config.ConfigError as e:
             print(f"gamedoro: {e}\n", file=sys.stderr)
         ap.print_help()
@@ -134,7 +143,7 @@ def main(argv=None) -> int:
         if not ok:
             print(f"gamedoro: {message}", file=sys.stderr)
             return 1
-    print(ctl.describe(config.resolve(args.config), ctl.is_running()))
+    print(status_report(args.config, restarted=args.start))
     return 0
 
 

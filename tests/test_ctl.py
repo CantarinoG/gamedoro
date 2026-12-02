@@ -1,3 +1,4 @@
+import json
 import subprocess
 import tempfile
 import unittest
@@ -104,6 +105,46 @@ class DescribeTest(unittest.TestCase):
         no = lambda cmd, **kw: subprocess.CompletedProcess(cmd, 3)
         self.assertTrue(ctl.is_running(run=ok))
         self.assertFalse(ctl.is_running(run=no))
+
+
+class ProgressTest(unittest.TestCase):
+    def setUp(self):
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        self.path = Path(d.name) / "state.json"
+        self.settings = config.Settings(play=10, block=5, launch_bonus=0)
+
+    def line(self, phase, remaining, age=0, running=True, game=True, **kw):
+        self.path.write_text(json.dumps(
+            {"phase": phase, "remaining": remaining, "saved_at": 1000 - age}))
+        return ctl.progress(self.settings, self.path, running, game, now=1000, **kw)
+
+    def test_playing_counts_down_to_the_break(self):
+        self.assertEqual(self.line("playing", 125, age=5),
+                         "playing: 02:00 until the next break")
+
+    def test_playing_never_subtracts_more_than_one_save_interval(self):
+        self.assertIn("01:50", self.line("playing", 120, age=500))
+
+    def test_play_is_paused_without_a_game_or_daemon(self):
+        self.assertEqual(self.line("playing", 120, age=500, game=False),
+                         "paused (no game open): 02:00 of play until the next break")
+        self.assertIn("gamedoro is stopped", self.line("playing", 120, running=False))
+
+    def test_break_runs_on_the_wall_clock(self):
+        self.assertEqual(self.line("blocked", 200, age=20, running=False),
+                         "on a break: 03:00 until you can play")
+        self.assertIn("you can play again", self.line("blocked", 200, age=300))
+
+    def test_ready_asks_for_enter(self):
+        self.assertIn("press Enter", self.line("ready", 0))
+
+    def test_after_a_restart_the_new_limits_apply(self):
+        self.assertIn("10:00", self.line("playing", 1500, restarted=True))
+
+    def test_missing_or_broken_state(self):
+        self.assertEqual(ctl.progress(self.settings, self.path, True, True),
+                         "no cycle saved yet")
 
 
 if __name__ == "__main__":

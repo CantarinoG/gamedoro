@@ -4,10 +4,14 @@ start/stop the systemd user service."""
 import json
 import re
 import subprocess
+import time
 from dataclasses import replace
 from pathlib import Path
 
-from . import config
+from . import config, state
+from .cycle import Phase
+from .daemon import SAVE_EVERY
+from .overlay_ui import clock
 
 SERVICE = "gamedoro.service"
 
@@ -78,8 +82,41 @@ def is_running(run=subprocess.run) -> bool:
         return False
 
 
-def describe(settings: config.Settings, running: bool) -> str:
-    """The current settings, one per line, under the service's status."""
+def progress(settings: config.Settings, path: Path, running: bool,
+             game_open: bool, restarted: bool = False,
+             now: float | None = None) -> str:
+    """Where the cycle stands, from the state the daemon saves.
+
+    `restarted`: the service was just restarted and may not have saved yet, so
+    read the file the way the daemon does on startup (limited to new settings).
+    """
+    now = time.time() if now is None else now
+    try:
+        data = json.loads(path.read_text())
+        phase, left = Phase(data["phase"]), float(data["remaining"])
+        age = max(0.0, now - float(data["saved_at"]))
+    except (OSError, ValueError, KeyError, TypeError):
+        return "no cycle saved yet"
+    if restarted:
+        cycle = state.load(settings.play * 60, settings.block * 60, path, now=now,
+                           launch_bonus_seconds=settings.launch_bonus * 60)
+        phase, left, age = cycle.phase, cycle.remaining, 0.0
+    if phase is Phase.READY:
+        return "break is over: press Enter on the overlay to play"
+    if phase is Phase.BLOCKED:
+        left -= age  # a block runs on the wall clock, daemon or not
+        if left <= 0:
+            return "break is over: you can play again"
+        return f"on a break: {clock(left)} until you can play"
+    if running and game_open:
+        left -= min(age, SAVE_EVERY)  # play time used since the last save
+        return f"playing: {clock(left)} until the next break"
+    why = "gamedoro is stopped" if not running else "no game open"
+    return f"paused ({why}): {clock(left)} of play until the next break"
+
+
+def describe(settings: config.Settings, running: bool, now_line: str = "") -> str:
+    """The service's status, where the cycle stands, then the settings."""
     on = lambda flag: "on" if flag else "off"
     rows = [("play", f"{settings.play:g} min"),
             ("block", f"{settings.block:g} min"),
@@ -89,4 +126,5 @@ def describe(settings: config.Settings, running: bool) -> str:
             ("sound", settings.sound or "off"),
             ("programs", ", ".join(settings.programs) or "-")]
     head = "gamedoro is running" if running else "gamedoro is stopped"
-    return "\n".join([head] + [f"  {name:<13}{value}" for name, value in rows])
+    top = [head] + ([f"  {now_line}", ""] if now_line else [])
+    return "\n".join(top + [f"  {name:<13}{value}" for name, value in rows])
