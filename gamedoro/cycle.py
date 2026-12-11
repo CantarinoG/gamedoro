@@ -23,16 +23,23 @@ class Cycle:
     # Remaining play budget while PLAYING, remaining block time while BLOCKED
     # (0 while READY).
     remaining: float = 0.0
+    # "game" spends the budget only while a configured game is running;
+    # "always" spends it whenever the daemon is running.
+    mode: str = "game"
 
     def __post_init__(self):
         if self.remaining == 0.0:
             self.remaining = self.play_seconds
 
     def tick(self, dt: float, game_running: bool) -> Phase | None:
-        """Advance by dt seconds. Returns the new phase if it changed."""
+        """Advance by dt seconds. Returns the new phase if it changed.
+
+        In "game" mode, play time only advances while `game_running`; in
+        "always" mode it advances on every tick.
+        """
         dt = min(max(dt, 0.0), MAX_TICK)
         if self.phase is Phase.PLAYING:
-            if not game_running:
+            if self.mode == "game" and not game_running:
                 return None  # budget only drains while a game is running
             self.remaining -= dt
             if self.remaining <= 0:
@@ -59,10 +66,15 @@ class Cycle:
         self.remaining += added
         return added
 
-    def resume(self) -> bool:
-        """Leave READY and start a fresh play budget. False if not READY."""
+    def resume(self, mode: str | None = None) -> bool:
+        """Leave READY and start a fresh play budget. False if not READY.
+
+        The optional mode takes effect with the new play cycle.
+        """
         if self.phase is not Phase.READY:
             return False
+        if mode is not None:
+            self.mode = mode
         self.phase = Phase.PLAYING
         self.remaining = self.play_seconds
         return True

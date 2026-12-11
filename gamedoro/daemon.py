@@ -60,7 +60,8 @@ class Daemon:
                  pulse_every: float = 0.0, pulse_for: float = 0.0,
                  sleep=time.sleep, pause_key: str = "", pause_wait: float = 0.0,
                  press=None, log=log, freeze_games: bool = True,
-                 sound: str = "", chime=sounds.play, programs=()):
+                 sound: str = "", chime=sounds.play, programs=(),
+                 mode: str | None = None):
         """`overlay` is optional; without one, blocks end by themselves.
 
         `locate(pids, app_ids)` returns a sway.GameView (the screens currently
@@ -90,8 +91,15 @@ class Daemon:
 
         Besides Steam games, any process whose executable is named in
         `programs` (e.g. "pcsx2-qt") counts as a game.
+
+        `mode` selects the timing behavior for the next play cycle: "game"
+        waits for a configured game to run; "always" counts whenever the
+        daemon runs.
         """
         self.cycle = cycle
+        # Keep the active cycle's mode across config edits; changes are used
+        # when resume() starts the next play cycle.
+        self.next_mode = cycle.mode if mode is None else mode
         self.state_path = state_path
         self._find, self._freeze, self._thaw, self._notify = find, freeze, thaw, notify
         self._overlay, self._clock, self._locate = overlay, clock, locate
@@ -119,7 +127,7 @@ class Daemon:
         self._app_ids = set(groups)
         launched = self._had_game is False and bool(pids)
         self._had_game = bool(pids)
-        if launched and self.launch_bonus_seconds:
+        if launched and self.launch_bonus_seconds and self.cycle.mode == "game":
             self.cycle.launch_bonus(self.launch_bonus_seconds)
         changed = self.cycle.tick(dt, game_running=bool(pids))
 
@@ -130,8 +138,9 @@ class Daemon:
                       f"{'freezing' if self.freeze_games else 'overlay only, not freezing'}")
             self._pause_game(pids)
             minutes = f"{self.cycle.block_seconds / 60:g} min"
-            self._notify("Time's up!", f"Games frozen for {minutes}." if self.freeze_games
-                         else f"Take a {minutes} break.")
+            body = (f"Games frozen for {minutes}." if self.freeze_games and pids
+                    else f"Take a {minutes} break.")
+            self._notify("Time's up!", body)
         elif changed is Phase.READY and self._ui_wanted(pids):
             self._notify("Block over", "Press Enter on the overlay to resume.")
             self._chime(self.sound)
@@ -145,7 +154,7 @@ class Daemon:
             self._step_ready(pids, dt)
         elif self.cycle.phase is Phase.BLOCKED:
             self._step_blocked(pids, dt)
-        elif (not self._warned and pids
+        elif (not self._warned and (pids or self.cycle.mode == "always")
               and self.cycle.remaining <= WARN_AT < self.cycle.play_seconds):
             self._warned = True
             self._notify("1 minute of play left", "Save your game.")
@@ -296,6 +305,7 @@ class Daemon:
             self.pause_key, self.pause_wait = new.pause_key, new.pause_wait_seconds
             self.sound = new.sound
             self.programs = new.programs
+            self.next_mode = new.mode
             self.freeze_games = new.freeze
             if not new.freeze:
                 self._thaw(self._frozen)  # turned off mid-block: let go of the game
@@ -306,7 +316,7 @@ class Daemon:
 
     def resume(self) -> None:
         """End a finished block: thaw the games and start a new play cycle."""
-        if self.cycle.resume():
+        if self.cycle.resume(mode=self.next_mode):
             self._log("resumed: games thawed, new play cycle")
             self.release()
             self._notify("Block over", "Games resumed. Have fun!")

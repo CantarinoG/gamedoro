@@ -46,7 +46,7 @@ def test_pause(settings, delay: float) -> None:
         print("Done. Did the game show its pause menu? (Press Esc again to close it.)")
 
 
-SETTING_FLAGS = ("play", "block", "launch_bonus", "overlay", "freeze", "sound")
+SETTING_FLAGS = ("play", "block", "mode", "launch_bonus", "overlay", "freeze", "sound")
 
 
 def run_daemon(config_path: Path) -> None:
@@ -54,7 +54,8 @@ def run_daemon(config_path: Path) -> None:
     overlay = build_overlay(settings.overlay)
     path = state.default_path()
     cycle = state.load(settings.play * 60, settings.block * 60, path,
-                       launch_bonus_seconds=settings.launch_bonus * 60)
+                       launch_bonus_seconds=settings.launch_bonus * 60,
+                       mode=settings.mode)
     Daemon(cycle, state_path=path, overlay=overlay, locate=sway.query_game_view,
            watcher=config.Watcher(config_path),
            launch_bonus_seconds=settings.launch_bonus * 60,
@@ -63,7 +64,7 @@ def run_daemon(config_path: Path) -> None:
            pause_key=settings.pause_key,
            pause_wait=settings.pause_wait_seconds,
            freeze_games=settings.freeze, sound=settings.sound,
-           programs=settings.programs).run()
+           programs=settings.programs, mode=settings.mode).run()
 
 
 def status_report(config_path: Path, restarted: bool = False) -> str:
@@ -86,6 +87,9 @@ def main(argv=None) -> int:
                     help="save: minutes of play allowed per cycle")
     ap.add_argument("--block", type=float, metavar="MIN",
                     help="save: minutes games stay blocked")
+    ap.add_argument("--mode", choices=("game", "always"),
+                    help="save: game = count only while a game runs; "
+                         "always = count whenever the daemon runs")
     ap.add_argument("--launch-bonus", "--first-bonus", dest="launch_bonus", type=float,
                     metavar="MIN",
                     help="save: extra play minutes each time a game launches "

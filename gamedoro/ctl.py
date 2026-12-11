@@ -95,12 +95,17 @@ def progress(settings: config.Settings, path: Path, running: bool,
         data = json.loads(path.read_text())
         phase, left = Phase(data["phase"]), float(data["remaining"])
         age = max(0.0, now - float(data["saved_at"]))
+        active_mode = data.get("mode", settings.mode)
     except (OSError, ValueError, KeyError, TypeError):
         return "no cycle saved yet"
+    if active_mode not in ("game", "always"):
+        active_mode = settings.mode
     if restarted:
         cycle = state.load(settings.play * 60, settings.block * 60, path, now=now,
-                           launch_bonus_seconds=settings.launch_bonus * 60)
+                           launch_bonus_seconds=settings.launch_bonus * 60,
+                           mode=settings.mode)
         phase, left, age = cycle.phase, cycle.remaining, 0.0
+        active_mode = cycle.mode
     if phase is Phase.READY:
         return "break is over: press Enter on the overlay to play"
     if phase is Phase.BLOCKED:
@@ -108,7 +113,7 @@ def progress(settings: config.Settings, path: Path, running: bool,
         if left <= 0:
             return "break is over: you can play again"
         return f"on a break: {clock(left)} until you can play"
-    if running and game_open:
+    if running and (game_open or active_mode == "always"):
         left -= min(age, SAVE_EVERY)  # play time used since the last save
         return f"playing: {clock(left)} until the next break"
     why = "gamedoro is stopped" if not running else "no game open"
@@ -120,7 +125,9 @@ def describe(settings: config.Settings, running: bool, now_line: str = "") -> st
     on = lambda flag: "on" if flag else "off"
     rows = [("play", f"{settings.play:g} min"),
             ("block", f"{settings.block:g} min"),
-            ("launch bonus", f"{settings.launch_bonus:g} min"),
+            ("mode", settings.mode),
+            ("launch bonus", f"{settings.launch_bonus:g} min"
+             + ("" if settings.mode == "game" else " (game mode only)")),
             ("overlay", on(settings.overlay)),
             ("freeze", on(settings.freeze)),
             ("sound", settings.sound or "off"),

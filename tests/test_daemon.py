@@ -29,18 +29,20 @@ class FakeOverlay:
 class Harness:
     def __init__(self, play=10, block=5, overlay=None, locate=None, bonus=0.0,
                  pulse_every=0.0, pulse_for=0.0, pause_key="", pause_wait=0.0,
-                 press_ok=True, freeze_games=True, sound=""):
+                 press_ok=True, freeze_games=True, sound="", mode="game"):
         self.pids = {"1": [100, 101]}
         self.frozen, self.thawed, self.notes = [], [], []
+        self.note_bodies = []
         self.events = []  # ordered ("freeze"|"thaw"|"sleep", detail)
         self.logs = []
         self.chimes = []
         self.daemon = Daemon(
-            Cycle(play, block),
+            Cycle(play, block, mode=mode),
             find=lambda **kw: self.pids,
             freeze=lambda p: (self.frozen.append(set(p)), self.events.append(("freeze", set(p)))),
             thaw=lambda p: (self.thawed.append(set(p)), self.events.append(("thaw", set(p)))),
-            notify=lambda title, body="": self.notes.append(title),
+            notify=lambda title, body="": (
+                self.notes.append(title), self.note_bodies.append(body)),
             overlay=overlay,
             clock=lambda: 1000.0,
             locate=locate,
@@ -55,6 +57,7 @@ class Harness:
             freeze_games=freeze_games,
             sound=sound,
             chime=self.chimes.append,
+            mode=mode,
         )
 
 
@@ -66,6 +69,15 @@ class DaemonTest(unittest.TestCase):
         h.daemon.step(2)
         self.assertEqual(h.frozen, [{100, 101}])
         self.assertIn("Time's up!", h.notes)
+
+    def test_always_mode_blocks_after_time_even_when_no_game_is_open(self):
+        h = Harness(play=2, block=300, mode="always")
+        h.pids = {}
+        h.daemon.step(1)
+        h.daemon.step(1)
+        self.assertEqual(h.daemon.cycle.phase, Phase.BLOCKED)
+        self.assertIn("Time's up!", h.notes)
+        self.assertEqual(h.note_bodies[-1], "Take a 5 min break.")
 
     def test_catches_game_launched_during_block(self):
         h = Harness(play=1, block=5)
@@ -285,6 +297,14 @@ class LaunchBonusTest(unittest.TestCase):
         h.pids = {"1": [100]}
         h.daemon.step(1)
         self.assertEqual(h.daemon.cycle.remaining, 99)
+
+    def test_launch_bonus_is_ignored_in_always_mode(self):
+        h = Harness(play=100, bonus=30, mode="always")
+        h.pids = {}
+        h.daemon.step(1)
+        h.pids = {"1": [100]}
+        h.daemon.step(1)
+        self.assertEqual(h.daemon.cycle.remaining, 98)
 
 
 class SurgicalFreezeTest(unittest.TestCase):
@@ -643,6 +663,16 @@ class ReloadTest(unittest.TestCase):
         self.assertEqual(h.daemon.cycle.block_seconds, 180)
         self.assertEqual(h.daemon.cycle.remaining, 595)  # running budget untouched
         self.assertIn("gamedoro: settings reloaded", h.notes)
+
+    def test_mode_change_is_queued_for_the_next_play_cycle(self):
+        h = self.make()
+        h.daemon._watcher.pending = (Settings(mode="always"), None)
+        h.daemon.reload_config()
+        self.assertEqual(h.daemon.cycle.mode, "game")
+        self.assertEqual(h.daemon.next_mode, "always")
+        h.daemon.cycle.phase = Phase.READY
+        h.daemon.resume()
+        self.assertEqual(h.daemon.cycle.mode, "always")
 
     def test_a_block_in_progress_cannot_be_shortened(self):
         h = Harness(play=1, block=300)

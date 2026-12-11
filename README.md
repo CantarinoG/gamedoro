@@ -13,6 +13,8 @@ notifications if present.
 ## Usage
 
     gamedoro --play 30 --block 5   # save settings to the config file
+    gamedoro --mode always         # count time even when no game is open
+    gamedoro --mode game           # count only while a configured game runs
     gamedoro --launch-bonus 5      # (also --overlay/--no-overlay, --freeze/--no-freeze, --sound FILE)
     gamedoro --start               # start the background service (restarts it if running)
     gamedoro --stop                # stop it (it comes back at the next login)
@@ -32,6 +34,7 @@ cycle; add `--start` to apply it right away (a restart keeps your progress).
 
     play = 50         # minutes of play per cycle
     block = 10        # minutes games stay frozen
+    mode = "game"     # "game" = only while a game runs; "always" = whenever daemon runs
     launch_bonus = 10 # extra minutes each time a game launches (loading screens)
     overlay = true    # countdown screen + wait for Enter; false = blocks just end
     freeze = true     # stop the game during a block; false = overlay only
@@ -70,7 +73,13 @@ restart-looping; fix the file and `systemctl --user start gamedoro`.
 
 ### Behaviour
 
-- The play budget only drains **while a Steam game is running**.
+- In `mode = "game"` (the default), the play budget only drains **while a
+  configured game is running**. In `mode = "always"`, it drains whenever the
+  daemon is running, whether or not any program is open. It does not count while
+  the daemon itself is stopped. Switch modes with `gamedoro --mode game` or
+  `gamedoro --mode always`; the choice applies to the next play cycle.
+- Launch bonuses apply only in `game` mode; `always` mode counts elapsed daemon
+  time directly.
 - **Launch bonus:** every time a game launches (none was running before), your
   budget is topped up by `launch_bonus` minutes, since loading isn't play time.
   It's capped at `play + launch_bonus`, so relaunching can't stack bonuses. A game
@@ -126,7 +135,7 @@ restart-looping; fix the file and `systemctl --user start gamedoro`.
 
 | Module | Role |
 | --- | --- |
-| `cycle.py` | Pure play/block state machine |
+| `cycle.py` | Pure play/block state machine, with game/always timing modes |
 | `games.py` | Finds games by scanning `/proc/*/environ` for `SteamAppId` |
 | `freezer.py` | `SIGSTOP` / `SIGCONT` |
 | `config.py` | Config file, defaults/flags precedence, live reload watcher |

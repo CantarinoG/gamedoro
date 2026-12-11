@@ -56,6 +56,14 @@ class CliTest(unittest.TestCase):
         svc.assert_not_called()
         self.assertIn("next cycle", out)
 
+    def test_mode_flag_saves_the_selected_mode(self):
+        code, out, svc = self.cli("--mode", "always")
+        self.assertEqual(code, 0)
+        self.assertIn('mode = "always"', self.cfg.read_text())
+        self.assertIn("mode", out)
+        self.assertIn("always", out)
+        svc.assert_not_called()
+
     def test_start_restarts_the_service_after_saving(self):
         code, out, svc = self.cli("--play", "20", "--start")
         self.assertEqual(code, 0)

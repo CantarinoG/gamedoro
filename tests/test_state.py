@@ -26,6 +26,18 @@ class StateTest(unittest.TestCase):
         c = load(60, 10, self.path, now=5000)  # time off doesn't matter
         self.assertEqual((c.phase, c.remaining), (Phase.PLAYING, 25))
 
+    def test_active_mode_is_restored_across_daemon_restarts(self):
+        save(Cycle(60, 10, remaining=25, mode="always"), self.path, now=1000)
+        c = load(60, 10, self.path, now=5000, mode="game")
+        self.assertEqual((c.mode, c.remaining), ("always", 25))
+
+    def test_legacy_state_uses_configured_mode(self):
+        self.path.parent.mkdir(parents=True)
+        self.path.write_text(
+            '{"phase": "playing", "remaining": 25, "saved_at": 1000}')
+        c = load(60, 10, self.path, mode="always")
+        self.assertEqual(c.mode, "always")
+
     def test_block_keeps_counting_while_daemon_is_off(self):
         save(Cycle(60, 10, Phase.BLOCKED, 10), self.path, now=1000)
         c = load(60, 10, self.path, now=1004)

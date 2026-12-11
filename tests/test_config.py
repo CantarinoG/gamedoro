@@ -28,6 +28,17 @@ class ConfigTest(unittest.TestCase):
         s = resolve(self.path)
         self.assertEqual((s.play, s.block, s.launch_bonus, s.overlay), (30, 5.5, 10, False))
 
+    def test_mode_defaults_to_game_and_can_be_set_to_always(self):
+        self.assertEqual(resolve(self.path).mode, "game")
+        self.write('mode = "always"\n')
+        self.assertEqual(resolve(self.path).mode, "always")
+
+    def test_invalid_mode_is_rejected(self):
+        for text in ('mode = "sometimes"\n', "mode = true\n"):
+            self.write(text)
+            with self.assertRaises(ConfigError, msg=text):
+                resolve(self.path)
+
     def test_flags_override_the_file(self):
         self.write("play = 30\nblock = 5\n")
         s = resolve(self.path, {"play": 45, "block": None, "overlay": None})

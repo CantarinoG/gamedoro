@@ -11,6 +11,11 @@ class CycleTest(unittest.TestCase):
         c.tick(3, game_running=True)
         self.assertEqual(c.remaining, 7)
 
+    def test_always_mode_drains_without_a_running_game(self):
+        c = Cycle(play_seconds=10, block_seconds=5, mode="always")
+        c.tick(3, game_running=False)
+        self.assertEqual(c.remaining, 7)
+
     def test_blocks_when_budget_is_spent(self):
         c = Cycle(play_seconds=4, block_seconds=5)
         self.assertIsNone(c.tick(3, True))
@@ -36,6 +41,15 @@ class CycleTest(unittest.TestCase):
         c.tick(2, False)
         self.assertTrue(c.resume())
         self.assertEqual((c.phase, c.remaining), (Phase.PLAYING, 4))
+
+    def test_mode_change_applies_when_the_next_cycle_starts(self):
+        c = Cycle(play_seconds=4, block_seconds=2)
+        c.tick(4, True)
+        c.tick(2, False)
+        c.resume(mode="always")
+        self.assertEqual(c.mode, "always")
+        c.tick(1, False)
+        self.assertEqual(c.remaining, 3)
 
     def test_resume_only_works_when_ready(self):
         c = Cycle(play_seconds=4, block_seconds=2)

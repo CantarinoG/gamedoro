@@ -8,6 +8,11 @@ play = 50
 # Minutes your games stay frozen afterwards.
 block = 10
 
+# When to count down play time:
+# "game" = only while a configured game is running;
+# "always" = whenever the gamedoro daemon is running, even with no game open.
+mode = "game"
+
 # Extra play minutes granted each time a game launches (loading isn't play
 # time). Capped at play + launch_bonus, so relaunching can't stack it up.
 # (Older configs call this first_bonus; that name still works.)

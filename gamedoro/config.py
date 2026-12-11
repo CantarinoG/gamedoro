@@ -14,6 +14,7 @@ class ConfigError(Exception):
 class Settings:
     play: float = 50.0        # minutes of play per cycle
     block: float = 10.0       # minutes games stay frozen
+    mode: str = "game"        # "game" drains only while a game runs; "always" regardless
     launch_bonus: float = 10.0  # extra minutes whenever a game launches (loading)
     overlay: bool = True      # show the countdown / wait for Enter
     # Stop the game (SIGSTOP) during a block. If false, only the overlay blocks
@@ -38,6 +39,8 @@ class Settings:
     def validate(self) -> "Settings":
         if self.play <= 0 or self.block <= 0:
             raise ConfigError("play and block must be positive")
+        if self.mode not in ("game", "always"):
+            raise ConfigError("mode must be 'game' or 'always'")
         if self.launch_bonus < 0:
             raise ConfigError("launch_bonus can't be negative")
         if self.pause_wait_seconds < 0:
@@ -51,7 +54,7 @@ class Settings:
         return self
 
 
-FIELDS = {"play": float, "block": float, "launch_bonus": float, "overlay": bool,
+FIELDS = {"play": float, "block": float, "mode": str, "launch_bonus": float, "overlay": bool,
           "freeze": bool,
           "pulse_every_seconds": float, "pulse_for_seconds": float,
           "pause_key": str, "pause_wait_seconds": float, "sound": str, "programs": list}

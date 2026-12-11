@@ -26,8 +26,9 @@ class SetValuesTest(unittest.TestCase):
 
     def test_appends_a_missing_value(self):
         self.write("play = 10")
-        ctl.set_values(self.path, {"block": 7.5, "freeze": False})
-        self.assertEqual(self.path.read_text(), "play = 10\nblock = 7.5\nfreeze = false\n")
+        ctl.set_values(self.path, {"block": 7.5, "freeze": False, "mode": "always"})
+        self.assertEqual(self.path.read_text(),
+                         'play = 10\nblock = 7.5\nfreeze = false\nmode = "always"\n')
 
     def test_creates_the_file_if_missing(self):
         ctl.set_values(self.path, {"play": 20.0})
@@ -94,6 +95,7 @@ class DescribeTest(unittest.TestCase):
         self.assertTrue(lines[1].endswith("10 min"))
         self.assertIn("freeze       off", text)
         self.assertIn("programs     pcsx2-qt", text)
+        self.assertIn("mode         game", text)
 
     def test_says_when_stopped_and_when_sound_is_off(self):
         text = ctl.describe(config.Settings(sound=""), False)
@@ -130,6 +132,11 @@ class ProgressTest(unittest.TestCase):
         self.assertEqual(self.line("playing", 120, age=500, game=False),
                          "paused (no game open): 02:00 of play until the next break")
         self.assertIn("gamedoro is stopped", self.line("playing", 120, running=False))
+
+    def test_always_mode_counts_down_without_a_game(self):
+        self.settings = config.Settings(play=10, block=5, launch_bonus=0, mode="always")
+        self.assertEqual(self.line("playing", 120, age=5, game=False),
+                         "playing: 01:55 until the next break")
 
     def test_break_runs_on_the_wall_clock(self):
         self.assertEqual(self.line("blocked", 200, age=20, running=False),
