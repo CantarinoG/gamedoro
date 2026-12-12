@@ -261,7 +261,9 @@ class Daemon:
             return
         if pids or self.cycle.mode == "always":
             until = self._clock() + self.cycle.remaining + OVERLAY_MARGIN
-            self._show_overlay(view if pids else None, until)
+            # In always mode the block is independent of the game's workspace,
+            # so cover every screen even when a game exists but is elsewhere.
+            self._show_overlay(view if self.cycle.mode == "game" else None, until)
             self._overlay.confirmed()  # Enter pressed early doesn't count
         else:
             self._overlay.hide()  # game quit: don't blank the desktop for nothing
@@ -271,6 +273,8 @@ class Daemon:
             view = self._view(pids) if pids else None
             self._hold(self._targets(pids, view, dt))
             self._maybe_pulse(dt)
+            if self.cycle.mode == "always":
+                view = None  # keep the overlay up regardless of game visibility
             self._show_overlay(view, self._clock())
             if not self._overlay.confirmed() and self._overlay.available:
                 return  # keep waiting for Enter

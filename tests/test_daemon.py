@@ -158,6 +158,21 @@ class OverlayTest(unittest.TestCase):
         h.daemon.step(1)
         self.assertEqual(h.daemon.cycle.phase, Phase.PLAYING)
 
+    def test_always_mode_overlay_covers_all_screens_when_game_is_elsewhere(self):
+        o = FakeOverlay()
+        h = Harness(
+            play=1, block=2, overlay=o, mode="always",
+            locate=lambda pids, app_ids: GameView(set(), set(pids)),
+        )
+        h.daemon.step(1)  # block starts; game's workspace isn't visible
+        self.assertEqual(o.areas, [None])
+        self.assertEqual(o.hidden, 0)
+
+        h.daemon.step(2)  # READY; still show the Enter prompt everywhere
+        self.assertEqual(h.daemon.cycle.phase, Phase.READY)
+        self.assertEqual(o.areas[-1], None)
+        self.assertEqual(o.hidden, 0)
+
     def test_game_stays_frozen_until_enter_is_pressed(self):
         h, o = self.blocked(block=2)
         h.daemon.step(2)  # block over -> READY
