@@ -124,8 +124,10 @@ restart-looping; fix the file and `systemctl --user start gamedoro`.
 - The overlay only covers the screen where the frozen game is visible. Switch
   to another workspace and it disappears, so you can keep using your PC; switch
   back and it returns. It doesn't take the keyboard during the countdown, only
-  once it's asking for Enter. If you quit the game mid-block the overlay goes
-  away too (the block timer keeps running).
+  once it's asking for Enter. In `always` mode, a block can start with no game
+  open, so the overlay covers all screens and waits for Enter even if no game is
+  running. In `game` mode, quitting the game mid-block hides the overlay while
+  the block timer keeps running.
 - Stopping the daemon (Ctrl-C, SIGTERM, or closing its terminal / SIGHUP)
   thaws everything it froze.
 - State lives in `~/.local/state/gamedoro/state.json`. A block keeps counting

@@ -160,8 +160,9 @@ class Daemon:
             self._notify("1 minute of play left", "Save your game.")
 
     def _ui_wanted(self, pids) -> bool:
-        """Show the overlay only if it works and there is a game to resume."""
-        return self._overlay is not None and self._overlay.available and bool(pids)
+        """Show it when a game is running, or always mode has an active block."""
+        return (self._overlay is not None and self._overlay.available
+                and (bool(pids) or self.cycle.mode == "always"))
 
     def _view(self, pids):
         """What sway says about the game, or None if we can't ask."""
@@ -258,16 +259,16 @@ class Daemon:
         self._maybe_pulse(dt)
         if self._overlay is None:
             return
-        if pids:
+        if pids or self.cycle.mode == "always":
             until = self._clock() + self.cycle.remaining + OVERLAY_MARGIN
-            self._show_overlay(view, until)
+            self._show_overlay(view if pids else None, until)
             self._overlay.confirmed()  # Enter pressed early doesn't count
         else:
             self._overlay.hide()  # game quit: don't blank the desktop for nothing
 
     def _step_ready(self, pids, dt: float) -> None:
         if self._ui_wanted(pids):
-            view = self._view(pids)
+            view = self._view(pids) if pids else None
             self._hold(self._targets(pids, view, dt))
             self._maybe_pulse(dt)
             self._show_overlay(view, self._clock())

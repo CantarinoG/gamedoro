@@ -137,6 +137,27 @@ class OverlayTest(unittest.TestCase):
         h, o = self.blocked(block=5)
         self.assertEqual(o.shown, [1000.0 + 5 + OVERLAY_MARGIN])
 
+    def test_always_mode_shows_overlay_without_a_game(self):
+        o = FakeOverlay()
+        h = Harness(play=1, block=5, overlay=o, mode="always")
+        h.pids = {}
+        h.daemon.step(1)
+        self.assertEqual(o.shown, [1000.0 + 5 + OVERLAY_MARGIN])
+        self.assertEqual(o.areas, [None])  # cover all screens
+
+    def test_always_mode_waits_for_enter_without_a_game(self):
+        o = FakeOverlay()
+        h = Harness(play=1, block=2, overlay=o, mode="always")
+        h.pids = {}
+        h.daemon.step(1)  # block starts and overlay appears
+        h.daemon.step(2)  # block over -> READY
+        h.daemon.step(1)
+        self.assertEqual(h.daemon.cycle.phase, Phase.READY)
+        self.assertEqual(o.hidden, 0)
+        o.enter_pressed = True
+        h.daemon.step(1)
+        self.assertEqual(h.daemon.cycle.phase, Phase.PLAYING)
+
     def test_game_stays_frozen_until_enter_is_pressed(self):
         h, o = self.blocked(block=2)
         h.daemon.step(2)  # block over -> READY

@@ -26,7 +26,7 @@ class TextsTest(unittest.TestCase):
     def test_finished_prompts_for_enter(self):
         title, clk, hint = texts(0)
         self.assertEqual(clk, "00:00")
-        self.assertIn("Enter", hint)
+        self.assertEqual(hint, "Press Enter to continue.")
 
 
 class PickMonitorsTest(unittest.TestCase):

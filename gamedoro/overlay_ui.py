@@ -38,7 +38,7 @@ def texts(remaining: float) -> tuple[str, str, str]:
     """(title, clock, hint) for the given time left."""
     if remaining > 0:
         return "Time for a break", clock(remaining), ""
-    return "Break's over", clock(0), "Press Enter to resume your game."
+    return "Break's over", clock(0), "Press Enter to continue."
 
 
 def bindings_available() -> tuple[bool, str]:
