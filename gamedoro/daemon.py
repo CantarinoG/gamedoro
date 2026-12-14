@@ -61,7 +61,7 @@ class Daemon:
                  sleep=time.sleep, pause_key: str = "", pause_wait: float = 0.0,
                  press=None, log=log, freeze_games: bool = True,
                  sound: str = "", chime=sounds.play, programs=(),
-                 mode: str | None = None):
+                 mode: str | None = None, corner: bool = False):
         """`overlay` is optional; without one, blocks end by themselves.
 
         `locate(pids, app_ids)` returns a sway.GameView (the screens currently
@@ -92,6 +92,9 @@ class Daemon:
         Besides Steam games, any process whose executable is named in
         `programs` (e.g. "pcsx2-qt") counts as a game.
 
+        With `corner` True the overlay is a small timer in a screen corner;
+        nothing is frozen, no pause key is sent, and Enter isn't asked for.
+
         `mode` selects the timing behavior for the next play cycle: "game"
         waits for a configured game to run; "always" counts whenever the
         daemon runs.
@@ -111,6 +114,9 @@ class Daemon:
         self._press = press or self._press_key
         self._log = log
         self.freeze_games = freeze_games
+        # Corner style: a small timer, for games that can't be paused. Nothing
+        # is frozen or key-pressed, and the block ends without waiting for Enter.
+        self.corner = corner
         self.sound, self._chime = sound, chime
         self.programs = tuple(programs)
         self._had_game: bool | None = None  # None until the first look
@@ -138,10 +144,11 @@ class Daemon:
                       f"{'freezing' if self.freeze_games else 'overlay only, not freezing'}")
             self._pause_game(pids)
             minutes = f"{self.cycle.block_seconds / 60:g} min"
-            body = (f"Games frozen for {minutes}." if self.freeze_games and pids
+            body = (f"Games frozen for {minutes}."
+                    if self.freeze_games and pids and not self.corner
                     else f"Take a {minutes} break.")
             self._notify("Time's up!", body)
-        elif changed is Phase.READY and self._ui_wanted(pids):
+        elif changed is Phase.READY and self._ui_wanted(pids) and not self.corner:
             self._notify("Block over", "Press Enter on the overlay to resume.")
             self._chime(self.sound)
 
@@ -190,7 +197,7 @@ class Daemon:
         return set()  # window not up yet; try again next tick
 
     def _hold(self, targets: set[int]) -> None:
-        if not self.freeze_games:
+        if not self.freeze_games or self.corner:
             return
         # Re-freeze every tick so games launched mid-block get caught too.
         if self._fell_back and targets and targets < self._frozen:
@@ -214,7 +221,7 @@ class Daemon:
         game that is already paused would be resumed; that's the price of not
         knowing the game's state.
         """
-        if not self.pause_key or not pids:
+        if not self.pause_key or not pids or self.corner:
             return
         view = self._view(pids)
         if view is None:
@@ -269,7 +276,7 @@ class Daemon:
             self._overlay.hide()  # game quit: don't blank the desktop for nothing
 
     def _step_ready(self, pids, dt: float) -> None:
-        if self._ui_wanted(pids):
+        if self._ui_wanted(pids) and not self.corner:
             view = self._view(pids) if pids else None
             self._hold(self._targets(pids, view, dt))
             self._maybe_pulse(dt)
@@ -286,7 +293,7 @@ class Daemon:
         if areas is not None and not areas:
             self._overlay.hide()  # game isn't on screen: leave the user alone
         else:
-            self._overlay.show(until, areas)
+            self._overlay.show(until, areas, self.corner)
 
     def interval(self, slow: float = 1.0) -> float:
         """Seconds to sleep between steps."""
@@ -312,6 +319,7 @@ class Daemon:
             self.programs = new.programs
             self.next_mode = new.mode
             self.freeze_games = new.freeze
+            self.corner = new.overlay_style == "corner"
             if not new.freeze:
                 self._thaw(self._frozen)  # turned off mid-block: let go of the game
                 self._frozen.clear()
