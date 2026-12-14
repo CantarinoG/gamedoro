@@ -95,7 +95,7 @@ class DescribeTest(unittest.TestCase):
         self.assertTrue(lines[1].endswith("10 min"))
         self.assertIn("freeze         off", text)
         self.assertIn("programs       pcsx2-qt", text)
-        self.assertIn("mode         game", text)
+        self.assertIn("mode           game", text)
 
     def test_says_when_stopped_and_when_sound_is_off(self):
         text = ctl.describe(config.Settings(sound=""), False)
