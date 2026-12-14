@@ -98,7 +98,7 @@ def main(argv=None) -> int:
     ap.add_argument("--overlay", action=argparse.BooleanOptionalAction,
                     help="save: show the countdown overlay and wait for Enter")
     ap.add_argument("--overlay-style", dest="overlay_style", choices=("full", "corner"),
-                    help="save: full = cover the screen; corner = small timer in a "
+                    help="save: full = cover the screen; corner = transparent, info in a "
                          "corner, nothing frozen (for games that can't pause)")
     ap.add_argument("--freeze", action=argparse.BooleanOptionalAction,
                     help="save: stop the game during a block (--no-freeze = overlay only)")

@@ -15,7 +15,7 @@ notifications if present.
     gamedoro --play 30 --block 5   # save settings to the config file
     gamedoro --mode always         # count time even when no game is open
     gamedoro --mode game           # count only while a configured game runs
-    gamedoro --overlay-style corner  # small corner timer, for games you can't pause
+    gamedoro --overlay-style corner  # transparent, info in a corner; for games you can't pause
     gamedoro --launch-bonus 5      # (also --overlay/--no-overlay, --freeze/--no-freeze, --sound FILE)
     gamedoro --start               # start the background service (restarts it if running)
     gamedoro --stop                # stop it (it comes back at the next login)
@@ -38,7 +38,7 @@ cycle; add `--start` to apply it right away (a restart keeps your progress).
     mode = "game"     # "game" = only while a game runs; "always" = whenever daemon runs
     launch_bonus = 10 # extra minutes each time a game launches (loading screens)
     overlay = true    # countdown screen + wait for Enter; false = blocks just end
-    overlay_style = "full"  # "corner" = small timer in a corner, nothing frozen, no Enter
+    overlay_style = "full"  # "corner" = transparent overlay, info in a corner, nothing frozen, Enter still dismisses it
     freeze = true     # stop the game during a block; false = overlay only
     pulse_every_seconds = 30  # thaw the frozen game briefly this often (0 = off)
     pulse_for_seconds = 1     # ...for this long   (note: seconds, not minutes)

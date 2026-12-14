@@ -21,9 +21,9 @@ launch_bonus = 10
 # Show the countdown overlay and wait for Enter. false = blocks just end.
 overlay = true
 
-# "full" covers the screen and waits for Enter. "corner" shows only a small
-# message + timer in the top-right corner, freezes nothing and needs no Enter:
-# for games that can't be paused, where you play on until you can go afk.
+# "full" covers the screen and waits for Enter. "corner" is a transparent
+# overlay with the message + timer in the top-right corner. It freezes nothing
+# but still waits for Enter: for games that can't be paused, where you play on until you can go afk.
 overlay_style = "full"
 
 # Stop the game (SIGSTOP) during a block. false = nothing is stopped: the

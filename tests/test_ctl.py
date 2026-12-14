@@ -93,14 +93,14 @@ class DescribeTest(unittest.TestCase):
         self.assertEqual(lines[0], "gamedoro is running")
         self.assertIn("play", lines[1])
         self.assertTrue(lines[1].endswith("10 min"))
-        self.assertIn("freeze       off", text)
+        self.assertIn("freeze         off", text)
         self.assertIn("programs     pcsx2-qt", text)
         self.assertIn("mode         game", text)
 
     def test_says_when_stopped_and_when_sound_is_off(self):
         text = ctl.describe(config.Settings(sound=""), False)
         self.assertEqual(text.splitlines()[0], "gamedoro is stopped")
-        self.assertIn("sound        off", text)
+        self.assertIn("sound          off", text)
 
     def test_is_running_follows_systemctl(self):
         ok = lambda cmd, **kw: subprocess.CompletedProcess(cmd, 0)

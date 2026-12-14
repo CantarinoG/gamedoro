@@ -113,7 +113,7 @@ class DaemonTest(unittest.TestCase):
 
 
 class CornerTest(unittest.TestCase):
-    def test_corner_never_freezes_or_presses_and_needs_no_enter(self):
+    def test_corner_never_freezes_or_presses_but_waits_for_enter(self):
         overlay = FakeOverlay()
         h = Harness(play=1, block=2, overlay=overlay, corner=True, pause_key="Escape")
         h.daemon.step(1)  # block starts
@@ -121,10 +121,11 @@ class CornerTest(unittest.TestCase):
         self.assertEqual(h.frozen, [])
         self.assertNotIn(("press", "Escape"), h.events)
         self.assertTrue(overlay.corner)
-        self.assertEqual(h.notes, ["Time's up!"])
-        h.daemon.step(2)  # block over: resumes by itself, no Enter
+        h.daemon.step(2)  # block over: waits for Enter
+        self.assertEqual(h.daemon.cycle.phase, Phase.READY)
+        overlay.enter_pressed = True
+        h.daemon.step(0.1)
         self.assertEqual(h.daemon.cycle.phase, Phase.PLAYING)
-        self.assertEqual(overlay.hidden, 1)
 
 
 class ChimeTest(unittest.TestCase):

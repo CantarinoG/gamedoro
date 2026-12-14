@@ -135,4 +135,4 @@ def describe(settings: config.Settings, running: bool, now_line: str = "") -> st
             ("programs", ", ".join(settings.programs) or "-")]
     head = "gamedoro is running" if running else "gamedoro is stopped"
     top = [head] + ([f"  {now_line}", ""] if now_line else [])
-    return "\n".join(top + [f"  {name:<13}{value}" for name, value in rows])
+    return "\n".join(top + [f"  {name:<15}{value}" for name, value in rows])

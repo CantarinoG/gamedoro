@@ -25,9 +25,10 @@ window { background-color: rgba(10, 10, 20, 0.96); }
 .clock { color: #f5e0dc; font-size: 160px; font-weight: bold; }
 .hint  { color: #a6adc8; font-size: 28px; }
 .ready { color: #a6e3a1; }
-.corner { background-color: rgba(10, 10, 20, 0.85); border-radius: 10px; padding: 8px 16px; }
-.corner .title { font-size: 16px; }
-.corner .clock { font-size: 40px; }
+window.corner { background-color: transparent; }
+.corner .title { font-size: 20px; text-shadow: 0 1px 3px #000; }
+.corner .clock { font-size: 56px; text-shadow: 0 2px 4px #000; }
+.corner .hint  { font-size: 18px; text-shadow: 0 1px 3px #000; }
 """
 
 
@@ -45,10 +46,10 @@ def texts(remaining: float) -> tuple[str, str, str]:
 
 
 def corner_texts(remaining: float) -> tuple[str, str, str]:
-    """Like texts(), for the corner style, which never asks for Enter."""
+    """Like texts(), with shorter wording for the corner style."""
     if remaining > 0:
         return "Break: stop playing", clock(remaining), ""
-    return "Break's over", clock(0), ""
+    return "Break's over", clock(0), "Press Enter to continue."
 
 
 def bindings_available() -> tuple[bool, str]:
@@ -100,7 +101,6 @@ def run(until: float, confirm_file: str, areas: list, corner: bool = False) -> i
     gi.require_version("Gdk", "3.0")
     gi.require_version("GtkLayerShell", "0.1")
     from gi.repository import Gdk, GLib, Gtk, GtkLayerShell
-    import cairo
 
     provider = Gtk.CssProvider()
     provider.load_from_data(CSS)
@@ -116,22 +116,21 @@ def run(until: float, confirm_file: str, areas: list, corner: bool = False) -> i
         GtkLayerShell.set_namespace(win, "gamedoro")
         GtkLayerShell.set_layer(win, GtkLayerShell.Layer.OVERLAY)
         GtkLayerShell.set_monitor(win, monitor)
-        if corner:
-            for edge in (GtkLayerShell.Edge.TOP, GtkLayerShell.Edge.RIGHT):
-                GtkLayerShell.set_anchor(win, edge, True)
-                GtkLayerShell.set_margin(win, edge, 16)
-        else:
-            for edge in (GtkLayerShell.Edge.TOP, GtkLayerShell.Edge.BOTTOM,
-                         GtkLayerShell.Edge.LEFT, GtkLayerShell.Edge.RIGHT):
-                GtkLayerShell.set_anchor(win, edge, True)
-            GtkLayerShell.set_exclusive_zone(win, -1)  # cover bars too
+        for edge in (GtkLayerShell.Edge.TOP, GtkLayerShell.Edge.BOTTOM,
+                     GtkLayerShell.Edge.LEFT, GtkLayerShell.Edge.RIGHT):
+            GtkLayerShell.set_anchor(win, edge, True)
+        GtkLayerShell.set_exclusive_zone(win, -1)  # cover bars too
         GtkLayerShell.set_keyboard_mode(win, GtkLayerShell.KeyboardMode.NONE)
 
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL,
                       spacing=4 if corner else 24,
-                      halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER)
+                      halign=Gtk.Align.END if corner else Gtk.Align.CENTER,
+                      valign=Gtk.Align.START if corner else Gtk.Align.CENTER,
+                      margin=24 if corner else 0)
         if corner:
-            box.get_style_context().add_class("corner")
+            win.get_style_context().add_class("corner")
+            win.set_visual(win.get_screen().get_rgba_visual())
+            win.set_app_paintable(True)
         trio = []
         for css in ("title", "clock", "hint"):
             lbl = Gtk.Label()
@@ -141,8 +140,7 @@ def run(until: float, confirm_file: str, areas: list, corner: bool = False) -> i
         win.add(box)
         win.connect("key-press-event", on_key)
         win.show_all()
-        if corner:  # a click-through box: the game underneath keeps working
-            win.input_shape_combine_region(win.get_window(), cairo.Region())
+
         windows.append(win)
         labels.append(trio)  # tick() shows/hides the hint as needed
 
@@ -157,7 +155,7 @@ def run(until: float, confirm_file: str, areas: list, corner: bool = False) -> i
     def tick():
         title, clk, hint = (corner_texts if corner else texts)(until - time.time())
         done = until - time.time() <= 0
-        if done and not grabbed and not corner:
+        if done and not grabbed:
             # Now (and only now) we need Enter, so take the keyboard.
             grabbed.append(True)
             GtkLayerShell.set_keyboard_mode(
