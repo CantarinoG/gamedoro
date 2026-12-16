@@ -718,15 +718,12 @@ class ReloadTest(unittest.TestCase):
         self.assertEqual(h.daemon.cycle.remaining, 595)  # running budget untouched
         self.assertIn("gamedoro: settings reloaded", h.notes)
 
-    def test_mode_change_is_queued_for_the_next_play_cycle(self):
+    def test_mode_change_applies_immediately(self):
         h = self.make()
         h.daemon._watcher.pending = (Settings(mode="always"), None)
         h.daemon.reload_config()
-        self.assertEqual(h.daemon.cycle.mode, "game")
-        self.assertEqual(h.daemon.next_mode, "always")
-        h.daemon.cycle.phase = Phase.READY
-        h.daemon.resume()
         self.assertEqual(h.daemon.cycle.mode, "always")
+        self.assertEqual(h.daemon.next_mode, "always")
 
     def test_a_block_in_progress_cannot_be_shortened(self):
         h = Harness(play=1, block=300)

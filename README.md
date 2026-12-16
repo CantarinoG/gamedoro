@@ -79,7 +79,7 @@ restart-looping; fix the file and `systemctl --user start gamedoro`.
   configured game is running**. In `mode = "always"`, it drains whenever the
   daemon is running, whether or not any program is open. It does not count while
   the daemon itself is stopped. Switch modes with `gamedoro --mode game` or
-  `gamedoro --mode always`; the choice applies to the next play cycle.
+  `gamedoro --mode always`; the choice applies immediately.
 - Launch bonuses apply only in `game` mode; `always` mode counts elapsed daemon
   time directly.
 - **Launch bonus:** every time a game launches (none was running before), your

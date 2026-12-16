@@ -41,9 +41,7 @@ def load(play_seconds: float, block_seconds: float, path: Path,
         saved_at = float(data["saved_at"])
     except (OSError, ValueError, KeyError, TypeError):
         return cycle
-    saved_mode = data.get("mode", mode)
-    if saved_mode in ("game", "always"):
-        cycle.mode = saved_mode
+    # The configured mode wins: a stale saved mode must not outlive an edit.
     if phase is Phase.BLOCKED:
         remaining -= (time.time() if now is None else now) - saved_at
         if remaining > 0:

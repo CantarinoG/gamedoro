@@ -319,6 +319,7 @@ class Daemon:
             self.sound = new.sound
             self.programs = new.programs
             self.next_mode = new.mode
+            self.cycle.mode = new.mode  # unlike lengths, a mode switch is immediate
             self.freeze_games = new.freeze
             self.corner = new.overlay_style == "corner"
             if not new.freeze:
