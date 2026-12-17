@@ -25,10 +25,6 @@ window { background-color: rgba(10, 10, 20, 0.96); }
 .clock { color: #f5e0dc; font-size: 160px; font-weight: bold; }
 .hint  { color: #a6adc8; font-size: 28px; }
 .ready { color: #a6e3a1; }
-window.corner { background-color: transparent; }
-.corner .title { font-size: 20px; text-shadow: 0 1px 3px #000; }
-.corner .clock { font-size: 56px; text-shadow: 0 2px 4px #000; }
-.corner .hint  { font-size: 18px; text-shadow: 0 1px 3px #000; }
 """
 
 
@@ -38,30 +34,10 @@ def clock(seconds: float) -> str:
     return f"{total // 60:02d}:{total % 60:02d}"
 
 
-CORNER_MAX_DIM = 0.60  # how dark the corner style's background ends up
-
-
-def dim_alpha(now: float, start: float, until: float) -> float:
-    """Background opacity for the corner style: 0 when the overlay appears,
-    growing linearly to CORNER_MAX_DIM when the countdown ends, so ignoring it
-    gets steadily harder."""
-    span = until - start
-    if span <= 0:
-        return CORNER_MAX_DIM
-    return CORNER_MAX_DIM * min(1.0, max(0.0, (now - start) / span))
-
-
 def texts(remaining: float) -> tuple[str, str, str]:
     """(title, clock, hint) for the given time left."""
     if remaining > 0:
         return "Time for a break", clock(remaining), ""
-    return "Break's over", clock(0), "Press Enter to continue."
-
-
-def corner_texts(remaining: float) -> tuple[str, str, str]:
-    """Like texts(), with shorter wording for the corner style."""
-    if remaining > 0:
-        return "Break: stop playing", clock(remaining), ""
     return "Break's over", clock(0), "Press Enter to continue."
 
 
@@ -108,7 +84,7 @@ def pick_monitors(geometries: list, areas: list) -> list[int]:
     return picked or list(range(len(geometries)))
 
 
-def run(until: float, confirm_file: str, areas: list, corner: bool = False) -> int:
+def run(until: float, confirm_file: str, areas: list) -> int:
     import gi
     gi.require_version("Gtk", "3.0")
     gi.require_version("Gdk", "3.0")
@@ -119,11 +95,6 @@ def run(until: float, confirm_file: str, areas: list, corner: bool = False) -> i
     provider.load_from_data(CSS)
     Gtk.StyleContext.add_provider_for_screen(
         Gdk.Screen.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
-
-    start = time.time()
-    dim = Gtk.CssProvider()
-    Gtk.StyleContext.add_provider_for_screen(
-        Gdk.Screen.get_default(), dim, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 1)
 
     labels = []  # (title, clock, hint) label triples, one per monitor
     windows = []
@@ -141,14 +112,7 @@ def run(until: float, confirm_file: str, areas: list, corner: bool = False) -> i
         GtkLayerShell.set_keyboard_mode(win, GtkLayerShell.KeyboardMode.NONE)
 
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL,
-                      spacing=4 if corner else 24,
-                      halign=Gtk.Align.END if corner else Gtk.Align.CENTER,
-                      valign=Gtk.Align.START if corner else Gtk.Align.CENTER,
-                      margin=24 if corner else 0)
-        if corner:
-            win.get_style_context().add_class("corner")
-            win.set_visual(win.get_screen().get_rgba_visual())
-            win.set_app_paintable(True)
+                      spacing=24, halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER)
         trio = []
         for css in ("title", "clock", "hint"):
             lbl = Gtk.Label()
@@ -171,17 +135,13 @@ def run(until: float, confirm_file: str, areas: list, corner: bool = False) -> i
         return True  # swallow every key; nothing else should reach the game
 
     def tick():
-        title, clk, hint = (corner_texts if corner else texts)(until - time.time())
+        title, clk, hint = texts(until - time.time())
         done = until - time.time() <= 0
         if done and not grabbed:
             # Now (and only now) we need Enter, so take the keyboard.
             grabbed.append(True)
             GtkLayerShell.set_keyboard_mode(
                 windows[0], GtkLayerShell.KeyboardMode.EXCLUSIVE)
-        if corner:
-            a = dim_alpha(time.time(), start, until)
-            dim.load_from_data(
-                f"window.corner {{ background-color: rgba(10, 10, 20, {a:.3f}); }}".encode())
         for t, c, h in labels:
             t.set_text(title)
             c.set_text(clk)
@@ -212,14 +172,12 @@ def main() -> None:
     ap.add_argument("--confirm-file", required=True)
     ap.add_argument("--area", action="append", default=[], type=parse_area,
                     metavar="X,Y,W,H", help="cover only this screen (repeatable)")
-    ap.add_argument("--corner", action="store_true",
-                    help="small timer in the top-right corner instead of a full screen")
     args = ap.parse_args()
     ok, reason = supported()
     if not ok:
         print(f"gamedoro overlay: {reason}", file=sys.stderr)
         sys.exit(2)
-    sys.exit(run(args.until, args.confirm_file, args.area, args.corner))
+    sys.exit(run(args.until, args.confirm_file, args.area))
 
 
 if __name__ == "__main__":

@@ -46,7 +46,7 @@ def test_pause(settings, delay: float) -> None:
         print("Done. Did the game show its pause menu? (Press Esc again to close it.)")
 
 
-SETTING_FLAGS = ("play", "block", "mode", "launch_bonus", "overlay", "overlay_style", "freeze", "sound")
+SETTING_FLAGS = ("play", "block", "mode", "launch_bonus", "overlay", "freeze", "sound")
 
 
 def run_daemon(config_path: Path) -> None:
@@ -64,7 +64,7 @@ def run_daemon(config_path: Path) -> None:
            pause_key=settings.pause_key,
            pause_wait=settings.pause_wait_seconds,
            freeze_games=settings.freeze,
-           corner=settings.overlay_style == "corner", sound=settings.sound,
+           sound=settings.sound,
            programs=settings.programs, mode=settings.mode).run()
 
 
@@ -97,9 +97,6 @@ def main(argv=None) -> int:
                          "(0 disables)")
     ap.add_argument("--overlay", action=argparse.BooleanOptionalAction,
                     help="save: show the countdown overlay and wait for Enter")
-    ap.add_argument("--overlay-style", dest="overlay_style", choices=("full", "corner"),
-                    help="save: full = cover the screen; corner = transparent, info in a "
-                         "corner, nothing frozen (for games that can't pause)")
     ap.add_argument("--freeze", action=argparse.BooleanOptionalAction,
                     help="save: stop the game during a block (--no-freeze = overlay only)")
     ap.add_argument("--sound", metavar="FILE",
