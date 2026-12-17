@@ -37,7 +37,6 @@ class Overlay:
         self._last_spawn = float("-inf")
         self._quick_deaths = 0
         self._cool_until = float("-inf")
-        self._corner = False
         self._areas = None  # areas the running overlay was started for
         # Turns False if the overlay can't be launched at all.
         self.available = True
@@ -46,7 +45,7 @@ class Overlay:
     def running(self) -> bool:
         return self._proc is not None and self._proc.poll() is None
 
-    def show(self, until: float, areas=None, corner: bool = False) -> None:
+    def show(self, until: float, areas=None) -> None:
         """Make sure the overlay is up, counting down to `until` (epoch).
 
         `areas` is a set of (x, y, w, h) screens to cover; None means all of
@@ -59,7 +58,7 @@ class Overlay:
         now = self._clock()
         self._account_for_exit(now)
         areas = None if areas is None else frozenset(areas)
-        if self.running and (areas != self._areas or corner != self._corner):
+        if self.running and areas != self._areas:
             self.hide()
             self._last_spawn = float("-inf")  # deliberate restart, not a failure
         if (not self.available or self.running or now < self._cool_until
@@ -67,12 +66,9 @@ class Overlay:
             return
         self._last_spawn = now
         self._areas = areas
-        self._corner = corner
         self.confirm_file.parent.mkdir(parents=True, exist_ok=True)
         cmd = [sys.executable, str(UI_SCRIPT),
                "--until", str(until), "--confirm-file", str(self.confirm_file)]
-        if corner:
-            cmd.append("--corner")
         for x, y, w, h in sorted(areas or ()):
             cmd += ["--area", f"{x},{y},{w},{h}"]
         try:

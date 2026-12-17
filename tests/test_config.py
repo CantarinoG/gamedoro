@@ -122,8 +122,6 @@ class ConfigTest(unittest.TestCase):
             resolve(self.path)
 
     def test_wrong_types_are_rejected(self):
-        with self.assertRaises(ConfigError):
-            Settings(overlay_style="big").validate()
         for text in ('play = "fifty"\n', "play = true\n", "overlay = 1\n"):
             self.write(text)
             with self.assertRaises(ConfigError, msg=text):

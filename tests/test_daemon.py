@@ -14,8 +14,7 @@ class FakeOverlay:
         self.hidden = 0
         self.enter_pressed = False
 
-    def show(self, until, areas=None, corner=False):
-        self.corner = corner
+    def show(self, until, areas=None):
         self.shown.append(until)
         self.areas.append(areas)
 
@@ -30,7 +29,7 @@ class FakeOverlay:
 class Harness:
     def __init__(self, play=10, block=5, overlay=None, locate=None, bonus=0.0,
                  pulse_every=0.0, pulse_for=0.0, pause_key="", pause_wait=0.0,
-                 press_ok=True, freeze_games=True, sound="", mode="game", corner=False):
+                 press_ok=True, freeze_games=True, sound="", mode="game"):
         self.pids = {"1": [100, 101]}
         self.frozen, self.thawed, self.notes = [], [], []
         self.note_bodies = []
@@ -59,7 +58,6 @@ class Harness:
             sound=sound,
             chime=self.chimes.append,
             mode=mode,
-            corner=corner,
         )
 
 
@@ -110,22 +108,6 @@ class DaemonTest(unittest.TestCase):
         self.assertEqual(h.notes, ["1 minute of play left"])
         h.daemon.step(5)
         self.assertEqual(h.notes, ["1 minute of play left"])  # only once
-
-
-class CornerTest(unittest.TestCase):
-    def test_corner_never_freezes_or_presses_but_waits_for_enter(self):
-        overlay = FakeOverlay()
-        h = Harness(play=1, block=2, overlay=overlay, corner=True, pause_key="Escape")
-        h.daemon.step(1)  # block starts
-        h.daemon.step(0.5)
-        self.assertEqual(h.frozen, [])
-        self.assertNotIn(("press", "Escape"), h.events)
-        self.assertTrue(overlay.corner)
-        h.daemon.step(2)  # block over: waits for Enter
-        self.assertEqual(h.daemon.cycle.phase, Phase.READY)
-        overlay.enter_pressed = True
-        h.daemon.step(0.1)
-        self.assertEqual(h.daemon.cycle.phase, Phase.PLAYING)
 
 
 class ChimeTest(unittest.TestCase):
