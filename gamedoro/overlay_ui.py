@@ -10,6 +10,7 @@ fullscreen windows without touching them (unlike a normal window, which would
 make sway un-fullscreen the game). The keyboard is left alone during the
 countdown and grabbed only once Enter is being asked for, because an exclusive
 grab would otherwise stop you typing in anything else.
+Mouse clicks pass through the overlay to the windows underneath.
 
 Shows the time left until EPOCH. At zero it asks for Enter, then creates the
 confirm file and exits 0. Enter is ignored during the countdown.
@@ -89,6 +90,7 @@ def run(until: float, confirm_file: str, areas: list, opacity: float = 0.96) -> 
     gi.require_version("Gdk", "3.0")
     gi.require_version("GtkLayerShell", "0.1")
     from gi.repository import Gdk, GLib, Gtk, GtkLayerShell
+    import cairo
 
     provider = Gtk.CssProvider()
     provider.load_from_data(CSS)
@@ -127,6 +129,9 @@ def run(until: float, confirm_file: str, areas: list, opacity: float = 0.96) -> 
         win.add(box)
         win.connect("key-press-event", on_key)
         win.show_all()
+        # Empty input region: mouse clicks fall through to whatever is underneath.
+        # (Keyboard focus is unaffected: Enter is still taken once time is up.)
+        win.input_shape_combine_region(cairo.Region())
 
         windows.append(win)
         labels.append(trio)  # tick() shows/hides the hint as needed
