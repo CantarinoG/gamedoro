@@ -14,7 +14,7 @@ class FakeOverlay:
         self.hidden = 0
         self.enter_pressed = False
 
-    def show(self, until, areas=None):
+    def show(self, until, areas=None, opacity=0.96):
         self.shown.append(until)
         self.areas.append(areas)
 

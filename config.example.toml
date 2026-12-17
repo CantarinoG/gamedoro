@@ -21,6 +21,10 @@ launch_bonus = 10
 # Show the countdown overlay and wait for Enter. false = blocks just end.
 overlay = true
 
+# How opaque the overlay background is: 0 = clear, 1 = solid. Lower it to
+# keep the game visible behind the countdown.
+overlay_opacity = 0.96
+
 # Stop the game (SIGSTOP) during a block. false = nothing is stopped: the
 # overlay (dark, but enough to see and pause the game) is the only thing
 # blocking you, and the game keeps running underneath. Stopping a game for
