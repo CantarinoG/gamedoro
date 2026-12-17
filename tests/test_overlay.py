@@ -113,6 +113,15 @@ class OverlayTest(unittest.TestCase):
         areas = [cmd[i + 1] for i, a in enumerate(cmd) if a == "--area"]
         self.assertEqual(areas, ["0,0,1920,1080", "1920,0,2560,1440"])
 
+    def test_passes_the_opacity_and_restarts_when_it_changes(self):
+        self.overlay.show(1600, opacity=0.5)
+        cmd = self.spawned[0].cmd
+        self.assertEqual(cmd[cmd.index("--opacity") + 1], "0.5")
+        self.now += 0.1
+        self.overlay.show(1600, opacity=0.7)
+        self.assertEqual(len(self.spawned), 2)
+        self.assertTrue(self.spawned[0].killed)
+
     def test_no_areas_means_every_screen(self):
         self.overlay.show(1600)
         self.assertNotIn("--area", self.spawned[0].cmd)

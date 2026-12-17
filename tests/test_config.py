@@ -125,6 +125,13 @@ class ConfigTest(unittest.TestCase):
         self.write('overlay_style = "corner"\nplay = 30\n')
         self.assertEqual(resolve(self.path).play, 30)
 
+    def test_overlay_opacity_must_be_between_0_and_1(self):
+        for bad in (-0.1, 1.5):
+            with self.assertRaises(ConfigError):
+                Settings(overlay_opacity=bad).validate()
+        self.write("overlay_opacity = 0.6\n")
+        self.assertEqual(resolve(self.path).overlay_opacity, 0.6)
+
     def test_wrong_types_are_rejected(self):
         for text in ('play = "fifty"\n', "play = true\n", "overlay = 1\n"):
             self.write(text)

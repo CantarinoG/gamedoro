@@ -20,7 +20,6 @@ import sys
 import time
 
 CSS = b"""
-window { background-color: rgba(10, 10, 20, 0.96); }
 .title { color: #cdd6f4; font-size: 36px; }
 .clock { color: #f5e0dc; font-size: 160px; font-weight: bold; }
 .hint  { color: #a6adc8; font-size: 28px; }
@@ -84,7 +83,7 @@ def pick_monitors(geometries: list, areas: list) -> list[int]:
     return picked or list(range(len(geometries)))
 
 
-def run(until: float, confirm_file: str, areas: list) -> int:
+def run(until: float, confirm_file: str, areas: list, opacity: float = 0.96) -> int:
     import gi
     gi.require_version("Gtk", "3.0")
     gi.require_version("Gdk", "3.0")
@@ -95,6 +94,12 @@ def run(until: float, confirm_file: str, areas: list) -> int:
     provider.load_from_data(CSS)
     Gtk.StyleContext.add_provider_for_screen(
         Gdk.Screen.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+
+    background = Gtk.CssProvider()
+    background.load_from_data(
+        f"window {{ background-color: rgba(10, 10, 20, {opacity:g}); }}".encode())
+    Gtk.StyleContext.add_provider_for_screen(
+        Gdk.Screen.get_default(), background, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
 
     labels = []  # (title, clock, hint) label triples, one per monitor
     windows = []
@@ -172,12 +177,14 @@ def main() -> None:
     ap.add_argument("--confirm-file", required=True)
     ap.add_argument("--area", action="append", default=[], type=parse_area,
                     metavar="X,Y,W,H", help="cover only this screen (repeatable)")
+    ap.add_argument("--opacity", type=float, default=0.96,
+                    help="background opacity, 0 (clear) to 1 (solid)")
     args = ap.parse_args()
     ok, reason = supported()
     if not ok:
         print(f"gamedoro overlay: {reason}", file=sys.stderr)
         sys.exit(2)
-    sys.exit(run(args.until, args.confirm_file, args.area))
+    sys.exit(run(args.until, args.confirm_file, args.area, args.opacity))
 
 
 if __name__ == "__main__":

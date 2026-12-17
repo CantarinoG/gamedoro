@@ -129,6 +129,7 @@ def describe(settings: config.Settings, running: bool, now_line: str = "") -> st
             ("launch bonus", f"{settings.launch_bonus:g} min"
              + ("" if settings.mode == "game" else " (game mode only)")),
             ("overlay", on(settings.overlay)),
+            ("overlay opacity", f"{settings.overlay_opacity:g}"),
             ("freeze", on(settings.freeze)),
             ("sound", settings.sound or "off"),
             ("programs", ", ".join(settings.programs) or "-")]

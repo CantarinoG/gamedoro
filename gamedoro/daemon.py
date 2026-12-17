@@ -61,7 +61,7 @@ class Daemon:
                  sleep=time.sleep, pause_key: str = "", pause_wait: float = 0.0,
                  press=None, log=log, freeze_games: bool = True,
                  sound: str = "", chime=sounds.play, programs=(),
-                 mode: str | None = None):
+                 mode: str | None = None, overlay_opacity: float = 0.96):
         """`overlay` is optional; without one, blocks end by themselves.
 
         `locate(pids, app_ids)` returns a sway.GameView (the screens currently
@@ -111,6 +111,7 @@ class Daemon:
         self._press = press or self._press_key
         self._log = log
         self.freeze_games = freeze_games
+        self.overlay_opacity = overlay_opacity
         self.sound, self._chime = sound, chime
         self.programs = tuple(programs)
         self._had_game: bool | None = None  # None until the first look
@@ -287,7 +288,7 @@ class Daemon:
         if areas is not None and not areas:
             self._overlay.hide()  # game isn't on screen: leave the user alone
         else:
-            self._overlay.show(until, areas)
+            self._overlay.show(until, areas, self.overlay_opacity)
 
     def interval(self, slow: float = 1.0) -> float:
         """Seconds to sleep between steps."""
@@ -314,6 +315,7 @@ class Daemon:
             self.next_mode = new.mode
             self.cycle.mode = new.mode  # unlike lengths, a mode switch is immediate
             self.freeze_games = new.freeze
+            self.overlay_opacity = new.overlay_opacity
             if not new.freeze:
                 self._thaw(self._frozen)  # turned off mid-block: let go of the game
                 self._frozen.clear()
