@@ -121,6 +121,10 @@ class ConfigTest(unittest.TestCase):
         with self.assertRaisesRegex(ConfigError, "plya"):
             resolve(self.path)
 
+    def test_retired_overlay_style_is_ignored(self):
+        self.write('overlay_style = "corner"\nplay = 30\n')
+        self.assertEqual(resolve(self.path).play, 30)
+
     def test_wrong_types_are_rejected(self):
         for text in ('play = "fifty"\n', "play = true\n", "overlay = 1\n"):
             self.write(text)
