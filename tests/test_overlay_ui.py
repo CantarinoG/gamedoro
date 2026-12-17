@@ -53,3 +53,16 @@ class SupportedTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DimAlphaTests(unittest.TestCase):
+    def test_ramps_from_clear_to_max(self):
+        from gamedoro.overlay_ui import CORNER_MAX_DIM, dim_alpha
+        self.assertEqual(dim_alpha(100, 100, 200), 0.0)
+        self.assertAlmostEqual(dim_alpha(150, 100, 200), CORNER_MAX_DIM / 2)
+        self.assertEqual(dim_alpha(200, 100, 200), CORNER_MAX_DIM)
+        self.assertEqual(dim_alpha(999, 100, 200), CORNER_MAX_DIM)
+
+    def test_already_expired_is_max(self):
+        from gamedoro.overlay_ui import CORNER_MAX_DIM, dim_alpha
+        self.assertEqual(dim_alpha(100, 100, 50), CORNER_MAX_DIM)

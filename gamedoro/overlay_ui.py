@@ -38,6 +38,19 @@ def clock(seconds: float) -> str:
     return f"{total // 60:02d}:{total % 60:02d}"
 
 
+CORNER_MAX_DIM = 0.60  # how dark the corner style's background ends up
+
+
+def dim_alpha(now: float, start: float, until: float) -> float:
+    """Background opacity for the corner style: 0 when the overlay appears,
+    growing linearly to CORNER_MAX_DIM when the countdown ends, so ignoring it
+    gets steadily harder."""
+    span = until - start
+    if span <= 0:
+        return CORNER_MAX_DIM
+    return CORNER_MAX_DIM * min(1.0, max(0.0, (now - start) / span))
+
+
 def texts(remaining: float) -> tuple[str, str, str]:
     """(title, clock, hint) for the given time left."""
     if remaining > 0:
@@ -107,6 +120,11 @@ def run(until: float, confirm_file: str, areas: list, corner: bool = False) -> i
     Gtk.StyleContext.add_provider_for_screen(
         Gdk.Screen.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
 
+    start = time.time()
+    dim = Gtk.CssProvider()
+    Gtk.StyleContext.add_provider_for_screen(
+        Gdk.Screen.get_default(), dim, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 1)
+
     labels = []  # (title, clock, hint) label triples, one per monitor
     windows = []
 
@@ -160,6 +178,10 @@ def run(until: float, confirm_file: str, areas: list, corner: bool = False) -> i
             grabbed.append(True)
             GtkLayerShell.set_keyboard_mode(
                 windows[0], GtkLayerShell.KeyboardMode.EXCLUSIVE)
+        if corner:
+            a = dim_alpha(time.time(), start, until)
+            dim.load_from_data(
+                f"window.corner {{ background-color: rgba(10, 10, 20, {a:.3f}); }}".encode())
         for t, c, h in labels:
             t.set_text(title)
             c.set_text(clk)
