@@ -61,6 +61,9 @@ FIELDS = {"play": float, "block": float, "mode": str, "launch_bonus": float, "ov
 # Old names still accepted in the config file. first_bonus used to be a one-off
 # bonus for the first cycle; it now means the same as launch_bonus.
 ALIASES = {"first_bonus": "launch_bonus"}
+# Settings that no longer exist. Old config files may still have them; they are
+# ignored rather than treated as errors so an upgrade can't stop the service.
+RETIRED = ("overlay_style",)
 
 
 def default_path() -> Path:
@@ -81,6 +84,8 @@ def read_file(path: Path) -> dict:
             if new in raw:
                 raise ConfigError(f"{path}: set {new}, not both {new} and {old}")
             raw[new] = raw.pop(old)
+    for gone in RETIRED:
+        raw.pop(gone, None)
     unknown = set(raw) - set(FIELDS)
     if unknown:
         raise ConfigError(f"{path}: unknown setting(s) {', '.join(sorted(unknown))} "
